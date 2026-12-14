@@ -1,5 +1,5 @@
 import { existsSync, rmSync } from "node:fs";
-import { parseFrontmatter } from "../frontmatter.js";
+import { readDocumentSides } from "../frontmatter.js";
 import { renderNotePage } from "../pages.js";
 import { writePage, readPage } from "../store.js";
 import { notePath, wikiPaths } from "../paths.js";
@@ -23,11 +23,12 @@ export async function runNote(i: NoteInput): Promise<string> {
   const existed = existsSync(path);
   let prevSourceCount = 0;
   if (existed) {
-    const existing = parseFrontmatter(readPage(path));
-    const data = existing.data as { title?: string; source_count?: number };
-    if (data.title !== i.name) {
+    // Either side of a merge conflict holding this title means it is this page, and rewriting it resolves the conflict.
+    const sides = readDocumentSides(path).map((d) => d.data as { title?: string; source_count?: number });
+    const data = sides.find((d) => d.title === i.name);
+    if (!data) {
       throw new Rejection(
-        `note rejected: slug collision — "${path}" already holds "${data.title}", cannot overwrite with "${i.name}"`,
+        `note rejected: slug collision — "${path}" already holds "${sides[0]!.title}", cannot overwrite with "${i.name}"`,
       );
     }
     prevSourceCount = data.source_count ?? 0;
@@ -41,10 +42,12 @@ export async function runNote(i: NoteInput): Promise<string> {
   writePage(path, page);
 
   const result = validateWiki(i.root);
-  if (!result.ok) {
+  // Other conflicted pages do not block this one: after a merge they are regenerated one at a time.
+  const blocking = result.errors.filter((e) => !result.unreadable.includes(e));
+  if (blocking.length > 0) {
     if (prev === null) rmSync(path);
     else writePage(path, prev);
-    throw new Rejection(`note rejected:\n${result.errors.join("\n")}`);
+    throw new Rejection(`note rejected:\n${blocking.join("\n")}`);
   }
 
   writePage(wikiPaths(i.root).index, buildIndex(i.root));

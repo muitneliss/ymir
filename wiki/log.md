@@ -103,3 +103,5 @@
 ## [2026-11-05] ingest | Playbook Wiki
 ## [2026-11-05] ingest | Ymir SKILL Dispatcher
 ## [2026-11-17] ingest | Wiki Schema
+## [2026-12-14] ingest | Wiki Schema
+## [2026-12-14] ingest | Wiki Schema

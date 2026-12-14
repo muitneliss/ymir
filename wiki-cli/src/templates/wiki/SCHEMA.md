@@ -43,6 +43,10 @@ Key commands:
   Orphan notes and untracked sources are warnings by default; promote to errors with the
   respective flags. Use `--json` for machine-readable output with stable schema
   `{ ok, errors[], warnings[] }`, each finding carrying `kind`, `message`, and `remedy`.
+  After a git merge, a page whose frontmatter still holds conflict markers fails as
+  `merge-conflict`, and the drift, coverage and index checks wait until it is fixed. Its
+  remedy is the `ingest` or `note` command that regenerates the page: both overwrite a
+  conflicted page, one page at a time.
 - `validate` — health check (frontmatter, `[[links]]`, orphans, slug collisions, filename/title mismatches, nested pages).
 - `status` — show drift between source pages and their tracked files.
   Use `--json` for machine-readable output (exit 1 if stale/missing).

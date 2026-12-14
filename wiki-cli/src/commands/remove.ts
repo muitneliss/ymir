@@ -1,11 +1,11 @@
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { listPages, readPage, writePage } from "../store.js";
+import { listPages, writePage } from "../store.js";
 import { sourcePath, notePath, wikiPaths, slugify } from "../paths.js";
 import { legacyPagePath } from "../migrate-slugs.js";
 import { buildIndex } from "../index-build.js";
 import { appendLog } from "../wikilog.js";
-import { parseFrontmatter } from "../frontmatter.js";
+import { readDocumentSides } from "../frontmatter.js";
 import { reindex, type ReindexRunner } from "../reindex.js";
 import { Rejection } from "../rejection.js";
 
@@ -34,8 +34,8 @@ function findPage(root: string, title: string): string | null {
     const canonical = sub === "sources" ? sourcePath(root, title) : notePath(root, title);
     const candidate = existsSync(canonical) ? canonical : legacyPagePath(canonical, title);
     if (candidate === null) continue;
-    const fm = parseFrontmatter(readPage(candidate)).data as { title?: string };
-    if (fm.title === title) return candidate;
+    // Removing a conflicted page is one way to resolve it, so either side's title counts.
+    if (readDocumentSides(candidate).some((d) => (d.data as { title?: string }).title === title)) return candidate;
   }
   return null;
 }
@@ -48,7 +48,7 @@ function scanInboundLinks(root: string, title: string, excludePath: string): Inb
     for (const file of listPages(dir)) {
       const abs = join(dir, file);
       if (abs === excludePath) continue;
-      const { content } = parseFrontmatter(readPage(abs));
+      const { content } = readDocumentSides(abs)[0]!;
       const rel = `${sub}/${file}`;
       for (const m of content.matchAll(/\[\[([^\]]+)\]\]/g)) {
         if (slugify(m[1]!.trim()) === targetSlug) {

@@ -8,6 +8,7 @@ import { wikiPaths } from "./paths.js";
 
 export type CheckKind =
   | "schema-invalid"
+  | "merge-conflict"
   | "nested-page"
   | "filename-mismatch"
   | "slug-collision"
@@ -52,6 +53,7 @@ function classifyValidateErrors(errors: string[]): CheckFinding[] {
 }
 
 function inferValidateKind(msg: string): CheckKind {
+  if (msg.includes("unresolved merge conflict")) return "merge-conflict";
   if (msg.includes("invalid frontmatter")) return "schema-invalid";
   if (msg.includes("nested page")) return "nested-page";
   if (msg.includes("filename")) return "filename-mismatch";
@@ -117,6 +119,10 @@ export function runCheck(opts: CheckOptions): CheckReport {
     if (errorOnOrphanNotes) errors.push(finding);
     else warnings.push(finding);
   }
+
+  // Drift, coverage and the index all read every page; run over a wiki with
+  // unreadable pages they could only reject, so those pages are fixed first.
+  if (validation.unreadable.length > 0) return { ok: false, errors, warnings };
 
   const status = computeStatus(root);
   for (const s of status.sources) {

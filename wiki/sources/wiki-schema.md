@@ -1,15 +1,13 @@
 ---
 title: Wiki Schema
 type: source
-date: 2026-11-17
+date: 2026-12-14
 tags: []
 source: wiki/SCHEMA.md
 source_path: wiki/SCHEMA.md
-source_hash: f3a7657b6b56a364dffa8fee097244dd8fbf3dd63a42b3663911ed0dad8323f2
-ingested: 2026-11-17
+source_hash: 1ffe379216a90effbc6a69100e9919438d900143b1f20a7df1d6928fbaf9f6c5
+ingested: 2026-12-14
 ---
-
-# Wiki Schema
 
 # Wiki Schema
 
@@ -34,7 +32,7 @@ binary at hand actually supports.
 The command reference covers `init`, `ingest` (tracked via `--source` with a
 recorded `source_path` and `source_hash`, or legacy `--raw`), `note`, `index`,
 `log`, `check` as the single CI gate, `validate`, `status`, `coverage`, `remove`,
-`rename`, `reindex`, `query` and `fmt`. `index` also renames pages whose file still carries the pre-0.9.3 slug, which dropped accented letters (`b-n.md` for "Bản đồ" becomes `ban-do.md`); until then `check` warns `legacy-filename`. It also documents `report`, which reviews
+`rename`, `reindex`, `query` and `fmt`. `index` also renames pages whose file still carries the pre-0.9.3 slug, which dropped accented letters (`b-n.md` for "Bản đồ" becomes `ban-do.md`); until then `check` warns `legacy-filename`. After a git merge, `check` reports a page whose frontmatter still holds conflict markers as `merge-conflict`; the remedy is the `ingest` or `note` command that regenerates it, and both overwrite a conflicted page. It also documents `report`, which reviews
 and files Ymir self-reports: command crashes are captured automatically to
 `~/.ymir/`, `report` with no flags prints the exact issue text and sends nothing,
 `--yes` files pending reports and opts in to automatic filing, and `--skill`

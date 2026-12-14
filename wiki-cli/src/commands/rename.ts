@@ -5,7 +5,7 @@ import { sourcePath, notePath, wikiPaths, slugify } from "../paths.js";
 import { legacyPagePath } from "../migrate-slugs.js";
 import { buildIndex } from "../index-build.js";
 import { appendLog } from "../wikilog.js";
-import { parseFrontmatter, stringifyFrontmatter } from "../frontmatter.js";
+import { parseFrontmatter, readDocument, stringifyFrontmatter } from "../frontmatter.js";
 import { validateWiki } from "../validate.js";
 import { reindex, type ReindexRunner } from "../reindex.js";
 import { Rejection } from "../rejection.js";
@@ -40,7 +40,7 @@ function findPage(root: string, title: string): FoundPage | null {
     const canonical = sub === "sources" ? sourcePath(root, title) : notePath(root, title);
     const candidate = existsSync(canonical) ? canonical : legacyPagePath(canonical, title);
     if (candidate === null) continue;
-    const fm = parseFrontmatter(readPage(candidate)).data as { title?: string };
+    const fm = readDocument(candidate).data as { title?: string };
     if (fm.title === title) return { path: candidate, sub };
   }
   return null;
@@ -71,7 +71,7 @@ export async function runRename(i: RenameInput): Promise<RenameResult> {
   const oldSlug = slugify(i.oldTitle);
 
   if (newSlug !== oldSlug && existsSync(targetPath)) {
-    const existingTitle = (parseFrontmatter(readPage(targetPath)).data as { title?: string }).title;
+    const existingTitle = (readDocument(targetPath).data as { title?: string }).title;
     throw new Rejection(
       `rename rejected: slug collision — "${targetPath}" already holds "${existingTitle}"`,
     );
@@ -85,7 +85,7 @@ export async function runRename(i: RenameInput): Promise<RenameResult> {
     const dir = join(i.root, sub);
     for (const file of listPages(dir)) {
       const abs = join(dir, file);
-      const { data, content } = parseFrontmatter(readPage(abs));
+      const { content } = readDocument(abs);
       const { count } = rewriteLinks(content, oldSlugNorm, i.newTitle);
       if (count > 0) {
         linksUpdated += count;

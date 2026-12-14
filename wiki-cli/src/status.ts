@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { listPages, readPage } from "./store.js";
-import { parseFrontmatter } from "./frontmatter.js";
+import { listPages } from "./store.js";
+import { readDocument } from "./frontmatter.js";
 import { hashFile } from "./hash.js";
 import { slugify } from "./paths.js";
 
@@ -35,8 +35,7 @@ export function computeStatus(root: string): StatusReport {
 
   for (const file of sourceFiles) {
     const rel = `sources/${file}`;
-    const content = readPage(join(sourcesDir, file));
-    const { data } = parseFrontmatter(content);
+    const { data } = readDocument(join(sourcesDir, file));
     const title = ((data as { title?: string }).title ?? file.replace(/\.md$/, ""));
     const source_path = (data as { source_path?: string }).source_path;
     const source_hash = (data as { source_hash?: string }).source_hash;
@@ -68,8 +67,7 @@ export function computeStatus(root: string): StatusReport {
 
   for (const file of noteFiles) {
     const rel = `notes/${file}`;
-    const content = readPage(join(notesDir, file));
-    const { data, content: body } = parseFrontmatter(content);
+    const { data, content: body } = readDocument(join(notesDir, file));
     const title = ((data as { title?: string }).title ?? file.replace(/\.md$/, ""));
     const links = [...body.matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => m[1]!.trim());
     const linksStale = links.some((link) => staleOrMissingSlugs.has(slugify(link)));

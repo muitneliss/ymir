@@ -1,6 +1,6 @@
 import { existsSync, rmSync } from "node:fs";
 import { renderSourcePage } from "../pages.js";
-import { parseFrontmatter } from "../frontmatter.js";
+import { readDocumentSides } from "../frontmatter.js";
 import { writePage, readPage } from "../store.js";
 import { sourcePath, wikiPaths } from "../paths.js";
 import { adoptLegacyFile } from "../migrate-slugs.js";
@@ -35,8 +35,10 @@ export async function runIngest(i: IngestInput): Promise<string> {
   const path = sourcePath(i.root, i.title);
   adoptLegacyFile(path, i.title);
   if (existsSync(path)) {
-    const existingTitle = (parseFrontmatter(readPage(path)).data as { title?: string }).title;
-    if (existingTitle !== i.title) {
+    // Either side of a merge conflict holding this title means it is this page, and rewriting it resolves the conflict.
+    const titles = readDocumentSides(path).map((d) => (d.data as { title?: string }).title);
+    const existingTitle = titles[0];
+    if (!titles.includes(i.title)) {
       throw new Rejection(
         `ingest rejected: slug collision — "${path}" already holds "${existingTitle}", cannot overwrite with "${i.title}"`,
       );
@@ -46,10 +48,12 @@ export async function runIngest(i: IngestInput): Promise<string> {
   writePage(path, page);
 
   const result = validateWiki(i.root);
-  if (!result.ok) {
+  // Other conflicted pages do not block this one: after a merge they are regenerated one at a time.
+  const blocking = result.errors.filter((e) => !result.unreadable.includes(e));
+  if (blocking.length > 0) {
     if (prev === null) rmSync(path);
     else writePage(path, prev);
-    throw new Rejection(`ingest rejected:\n${result.errors.join("\n")}`);
+    throw new Rejection(`ingest rejected:\n${blocking.join("\n")}`);
   }
 
   writePage(wikiPaths(i.root).index, buildIndex(i.root));
