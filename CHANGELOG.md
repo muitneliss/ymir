@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.4](https://github.com/muitneliss/ymir/compare/ymir-v0.9.3...ymir-v0.9.4) (2026-12-14)
+
+
+### Bug Fixes
+
+* **wiki-cli:** name a page left with merge-conflict markers, and let ingest/note regenerate it ([#90](https://github.com/muitneliss/ymir/issues/90)) ([d3d4e47](https://github.com/muitneliss/ymir/commit/d3d4e47f54f4d1be645fac9b4f32042de11713f1))
+
 ## [0.9.3](https://github.com/muitneliss/ymir/compare/ymir-v0.9.2...ymir-v0.9.3) (2026-11-17)
 
 
