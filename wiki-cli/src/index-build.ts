@@ -1,13 +1,22 @@
 import { join } from "node:path";
-import { parseFrontmatter } from "./frontmatter.js";
-import { listPages, readPage } from "./store.js";
+import { readDocumentSides, UnreadablePage } from "./frontmatter.js";
+import { listPages } from "./store.js";
+
+// The index lists files, so a page it cannot parse is still listed; `validate` reports why.
+function titleOf(path: string): string | undefined {
+  try {
+    return (readDocumentSides(path)[0]!.data as { title?: string }).title;
+  } catch (e) {
+    if (e instanceof UnreadablePage) return undefined;
+    throw e;
+  }
+}
 
 function entries(root: string, sub: string): string[] {
   return listPages(join(root, sub))
     .sort()
     .map((file) => {
-      const fm = parseFrontmatter(readPage(join(root, sub, file))).data as { title?: string };
-      const title = fm.title ?? file.replace(/\.md$/, "");
+      const title = titleOf(join(root, sub, file)) ?? file.replace(/\.md$/, "");
       return `- [${title}](${sub}/${file})`;
     });
 }

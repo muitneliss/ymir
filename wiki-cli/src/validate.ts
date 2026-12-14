@@ -1,7 +1,7 @@
 import { join, basename } from "node:path";
 import { existsSync, readdirSync } from "node:fs";
-import { parseFrontmatter } from "./frontmatter.js";
-import { listPages, readPage } from "./store.js";
+import { readDocumentSides, regenerateCommand, UnreadablePage, type ParsedDocument } from "./frontmatter.js";
+import { listPages } from "./store.js";
 import { sourceFrontmatter, noteFrontmatter } from "./schema.js";
 import { legacySlugify, slugify } from "./paths.js";
 
@@ -9,6 +9,8 @@ export interface ValidationResult {
   ok: boolean;
   errors: string[];
   warnings: string[];
+  /** The errors (also in `errors`) about pages that cannot be read as written, such as an unresolved merge conflict. */
+  unreadable: string[];
 }
 
 interface Page { rel: string; title: string; body: string; links: string[]; }
@@ -40,11 +42,27 @@ function stripCode(text: string): string {
     .replace(/`[^`\n]+`/g, "");
 }
 
-function loadDir(root: string, sub: string, errors: string[]): Page[] {
+function loadDir(root: string, sub: string, errors: string[], unreadable: string[]): Page[] {
   const out: Page[] = [];
   for (const file of listPages(join(root, sub))) {
     const rel = `${sub}/${file}`;
-    const parsed = parseFrontmatter(readPage(join(root, sub, file)));
+    let sides: ParsedDocument[];
+    try {
+      sides = readDocumentSides(join(root, sub, file));
+    } catch (e) {
+      if (!(e instanceof UnreadablePage)) throw e;
+      const msg = `${rel}: ${e.problem} — ${e.remedy}`;
+      errors.push(msg);
+      unreadable.push(msg);
+      continue;
+    }
+    // A conflicted page is still checked as our side has it, so links to it keep resolving.
+    const parsed = sides[0]!;
+    if (sides.length > 1) {
+      const msg = `${rel}: unresolved merge conflict — ${regenerateCommand(parsed)}`;
+      errors.push(msg);
+      unreadable.push(msg);
+    }
     const schema = sub === "sources" ? sourceFrontmatter : noteFrontmatter;
     const res = schema.safeParse(parsed.data);
     if (!res.success) {
@@ -67,8 +85,9 @@ export function validateWiki(root: string): ValidationResult {
     }
   }
 
-  const sources = loadDir(root, "sources", errors);
-  const notes = loadDir(root, "notes", errors);
+  const unreadable: string[] = [];
+  const sources = loadDir(root, "sources", errors, unreadable);
+  const notes = loadDir(root, "notes", errors, unreadable);
   const all = [...sources, ...notes];
 
   for (const p of all) {
@@ -112,5 +131,5 @@ export function validateWiki(root: string): ValidationResult {
       warnings.push(`orphan note: ${n.rel} (${n.title})`);
     }
   }
-  return { ok: errors.length === 0, errors, warnings };
+  return { ok: errors.length === 0, errors, warnings, unreadable };
 }

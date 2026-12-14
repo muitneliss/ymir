@@ -1,11 +1,12 @@
 import { join } from "node:path";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { execSync } from "node:child_process";
-import { load, JSON_SCHEMA } from "js-yaml";
+import { load, JSON_SCHEMA, YAMLException } from "js-yaml";
 import { minimatch } from "minimatch";
-import { z } from "zod";
-import { parseFrontmatter } from "./frontmatter.js";
+import { z, ZodError } from "zod";
+import { readDocument } from "./frontmatter.js";
 import { listPages } from "./store.js";
+import { Rejection } from "./rejection.js";
 
 const ExclusionRuleSchema = z.object({
   pattern: z.string().min(1),
@@ -53,7 +54,13 @@ export function parseCoverageConfig(raw: string): CoverageConfig {
 export function loadCoverageConfig(wikiRoot: string): CoverageConfig | null {
   const configPath = join(wikiRoot, "tracked.yaml");
   if (!existsSync(configPath)) return null;
-  return parseCoverageConfig(readFileSync(configPath, "utf8"));
+  try {
+    return parseCoverageConfig(readFileSync(configPath, "utf8"));
+  } catch (e) {
+    if (!(e instanceof YAMLException) && !(e instanceof ZodError)) throw e;
+    // Usually a merge left conflict markers in it: the user's file to fix, not an Ymir bug.
+    throw new Rejection(`${configPath} is not a valid coverage config — fix it (resolve any merge conflict markers), then re-run`);
+  }
 }
 
 function toForwardSlash(p: string): string {
@@ -89,7 +96,7 @@ function walkDir(dir: string, root: string): string[] {
 export function loadSourcePages(sourcesDir: string): SourcePageRecord[] {
   return listPages(sourcesDir).map((file) => {
     const rel = `sources/${file}`;
-    const { data } = parseFrontmatter(readFileSync(join(sourcesDir, file), "utf8"));
+    const { data } = readDocument(join(sourcesDir, file));
     const rawPath = (data as { source_path?: string }).source_path;
     return { rel, sourcePath: rawPath ? toForwardSlash(rawPath) : undefined };
   });

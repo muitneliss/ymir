@@ -1,7 +1,7 @@
 import { existsSync, renameSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { parseFrontmatter } from "./frontmatter.js";
-import { listPages, readPage } from "./store.js";
+import { readDocument } from "./frontmatter.js";
+import { listPages } from "./store.js";
 import { legacySlugify, slugify } from "./paths.js";
 
 export interface SlugRename {
@@ -11,7 +11,7 @@ export interface SlugRename {
 
 function titleOf(path: string): string | undefined {
   try {
-    const title = (parseFrontmatter(readPage(path)).data as { title?: unknown }).title;
+    const title = (readDocument(path).data as { title?: unknown }).title;
     return typeof title === "string" ? title : undefined;
   } catch {
     return undefined; // `validate` reports a page it cannot parse; renaming is not its fix.
